@@ -31,8 +31,16 @@ test('the frame: ours reads, and it is one the platform accepts', () => {
   assert.deepEqual(readFrame('Brand | A | https://a.example/\nT | https://a.example/t\nFoot | P | https://a.example/p\nNote | n\nShop | S | https://s.example/ | what it sells'), {
     brand: { name: 'A', url: 'https://a.example/' }, menu: [],
     foot: [{ name: 'T', url: 'https://a.example/t' }, { name: 'P', url: 'https://a.example/p' }],
-    notes: ['n'], shops: [{ name: 'S', url: 'https://s.example/', text: 'what it sells' }],
+    notes: ['n'], shops: [{ name: 'S', url: 'https://s.example/', text: 'what it sells' }], family: null,
   });
+  // The company's other sites (the owner, 2026-12-18): a title, then each by
+  // its name, its address and its one line; ours lists all six and not itself.
+  assert.deepEqual(readFrame('Brand | A | https://a.example/\nFamily | More from Us\nFamily | Pets | https://pets.example/?utm_source=a&utm_medium=footer | Lost pet alerts').family,
+    { title: 'More from Us', sites: [{ name: 'Pets', url: 'https://pets.example/?utm_source=a&utm_medium=footer', line: 'Lost pet alerts' }] });
+  assert.equal(frame.family.title, 'More from VestaNabu LLC');
+  assert.deepEqual(frame.family.sites.map((l) => new URL(l.url).hostname),
+    ['www.vestanabullc.com', 'checkometer.com', 'www.vestanabu.com', 'www.pawcrumbs.com', 'snap2local.com', 'mapstoneapps.com']);
+  for (const l of frame.family.sites) assert.equal(new URL(l.url).search, '?utm_source=monaidea&utm_medium=footer', l.name);
 });
 
 test('the frame: what the platform would refuse is refused here', () => {
@@ -46,7 +54,14 @@ test('the frame: what the platform would refuse is refused here', () => {
     [brand + `Menu | ${'n'.repeat(41)} | https://a.example/`, /1 to 40 characters/],
     [brand + `Note | ${'n'.repeat(201)}`, /1 to 200 characters/],
     [brand + `Shop | S | https://s.example/ | ${'n'.repeat(161)}`, /1 to 160 characters/],
-    [brand + 'Link | A | https://a.example/', /not a Brand, Menu, Foot, Note or Shop line/],
+    [brand + 'Link | A | https://a.example/', /not a Brand, Menu, Foot, Note, Shop or Family line/],
+    [brand + 'Family | Pets | https://pets.example/ | x', /a Family title and at least one Family site/],
+    [brand + 'Family | More', /a Family title and at least one Family site/],
+    [brand + 'Family | A\nFamily | B', /one Family title line/],
+    [brand + 'Family | More\nFamily | Pets | https://pets.example/ |', /1 to 140 characters/],
+    [brand + 'Family | More\nFamily | Pets | http://pets.example/ | x', /https address/],
+    [brand + 'Family | More\n' + 'Family | Pets | https://pets.example/ | x\n'.repeat(11), /more than 10 Family sites/],
+    [brand + 'Family | More\nFamily | Us | https://a.example/?utm_source=a | x', /this same site/],
     [brand + 'Note | a\nNote | b\nNote | c', /more than 2 notes/],
     [brand + 'Menu | A | https://a.example/\n'.repeat(9), /more than 8 menu/],
     [brand + `Note | ${'é'.repeat(190)}\n`.repeat(12), /longer than 4096 bytes/],
@@ -123,7 +138,8 @@ test('a site: every page gets the same frame, stylesheet and address', () => {
   for (const [path, text] of html) {
     // The platform's own markup (internal/pages/frame.go), so one stylesheet fits both.
     assert.ok(text.includes(`<header data-of="the brand"><nav><a class="brand" href="${frame.brand.url}">${frame.brand.name}</a>${menu}</nav></header>`), `${path}: the header`);
-    assert.ok(text.includes(`<footer data-of="the brand">${foot}${frame.notes.map((n) => `<p>${n}</p>`).join('')}<p>A note of this site.</p></footer>`), `${path}: the footer`);
+    const family = `<div class="family"><h2>${frame.family.title}</h2><ul>${frame.family.sites.map((l) => `<li><a href="${l.url.replace(/&/g, '&amp;')}">${l.name}</a> <span>${l.line}</span></li>`).join('')}</ul></div>`;
+    assert.ok(text.includes(`<footer data-of="the brand">${family}${foot}${frame.notes.map((n) => `<p>${n}</p>`).join('')}<p>A note of this site.</p></footer>`), `${path}: the footer`);
     for (const once of ['<header data-of=', '<footer data-of=', '<link rel="stylesheet" href="/style.css?v=', '<meta charset="utf-8">', '<main', '<script src="/site.js?v=']) {
       assert.equal(text.split(once).length, 2, `${path}: ${once} once`);
     }
