@@ -69,11 +69,11 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // standalone-harnessed): a frame that stamps here is one the platform accepts.
 const LINK = /^https:\/\/[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(\/[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]*)?$/;
 const words = (s, most) => [...s].length > 0 && [...s].length <= most && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cs}]/u.test(s);
-const MOST = { menu: 8, foot: 12, notes: 2, shops: 12, bytes: 4096 };
+const MOST = { menu: 8, foot: 12, notes: 2, shops: 12, family: 10, bytes: 4096 };
 
 export function readFrame(text) {
   if (Buffer.byteLength(text) > MOST.bytes) refuse(`frame.txt: longer than ${MOST.bytes} bytes`);
-  const frame = { brand: null, menu: [], foot: [], notes: [], shops: [] };
+  const frame = { brand: null, menu: [], foot: [], notes: [], shops: [], family: null };
   for (const line of text.replace(/\r/g, '').split('\n')) {
     if (line.trim() === '') continue;
     const bad = (why) => refuse(`frame.txt: ${why}: ${line}`);
@@ -84,7 +84,15 @@ export function readFrame(text) {
       if (url.length > 300 || !LINK.test(url)) bad('a link is an https address');
       return { name, url };
     };
-    if (parts.length === 2 && parts[0] === 'Note') {
+    if (parts[0] === 'Family' && parts.length === 2) {
+      if (frame.family?.title) bad('there is one Family title line');
+      if (!words(parts[1], 60)) bad('a Family title is 1 to 60 characters');
+      frame.family = { title: parts[1], sites: frame.family?.sites ?? [] };
+    } else if (parts[0] === 'Family' && parts.length === 4) {
+      if (!words(parts[3], 140)) bad("a Family site's line is 1 to 140 characters");
+      frame.family ??= { title: '', sites: [] };
+      frame.family.sites.push({ ...link(parts[1], parts[2]), line: parts[3] });
+    } else if (parts.length === 2 && parts[0] === 'Note') {
       if (!words(parts[1], 200)) bad('a note is 1 to 200 characters');
       frame.notes.push(parts[1]);
     } else if (parts.length === 2) {
@@ -101,13 +109,16 @@ export function readFrame(text) {
       if (!words(parts[3], 160)) bad("a shop's text is 1 to 160 characters");
       frame.shops.push({ ...link(parts[1], parts[2]), text: parts[3] });
     } else {
-      bad('not a Brand, Menu, Foot, Note or Shop line');
+      bad('not a Brand, Menu, Foot, Note, Shop or Family line');
     }
   }
   for (const list of ['menu', 'foot', 'notes', 'shops']) {
     if (frame[list].length > MOST[list]) refuse(`frame.txt: more than ${MOST[list]} ${list} lines`);
   }
   if (!frame.brand) refuse('frame.txt: no Brand line');
+  if (frame.family && (!frame.family.title || !frame.family.sites.length)) refuse('frame.txt: a Family title and at least one Family site, or neither');
+  if (frame.family?.sites.length > MOST.family) refuse(`frame.txt: more than ${MOST.family} Family sites`);
+  if (frame.family?.sites.some((l) => new URL(l.url).hostname === new URL(frame.brand.url).hostname)) refuse('frame.txt: a Family site is this same site');
   return frame;
 }
 
@@ -118,9 +129,15 @@ function header(frame, home) {
   const item = (l) => `<a href="${esc(l.url)}"${l.url === home ? ' aria-current="true"' : ''}>${esc(l.name)}</a>`;
   return `<header data-of="${MARK}"><nav><a class="brand" href="${esc(frame.brand.url)}">${esc(frame.brand.name)}</a>${frame.menu.map(item).join('')}</nav></header>`;
 }
+// The owner's other sites first: each a plain link with its one line.
+function family(frame) {
+  if (!frame.family) return '';
+  const site = (l) => `<li><a href="${esc(l.url)}">${esc(l.name)}</a> <span>${esc(l.line)}</span></li>`;
+  return `<div class="family"><h2>${esc(frame.family.title)}</h2><ul>${frame.family.sites.map(site).join('')}</ul></div>`;
+}
 function footer(frame, notes) {
   const links = frame.foot.map((l) => `<a href="${esc(l.url)}">${esc(l.name)}</a>`).join(' &middot; ');
-  return `<footer data-of="${MARK}">${links}${[...frame.notes, ...notes].map((n) => `<p>${esc(n)}</p>`).join('')}</footer>`;
+  return `<footer data-of="${MARK}">${family(frame)}${links}${[...frame.notes, ...notes].map((n) => `<p>${esc(n)}</p>`).join('')}</footer>`;
 }
 
 // ---------------------------------------------------------------- the stylesheets

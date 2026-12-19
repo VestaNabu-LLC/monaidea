@@ -34,6 +34,13 @@ header[data-of] .brand:hover{transform:rotate(-1.5deg) translateY(-2px)}
 footer[data-of]{margin-top:72px;padding:28px max(20px,calc(50% - 540px)) 40px;background:rgba(0,0,0,.35);color:var(--on-board);font-size:0}
 footer[data-of] a{display:inline-block;margin:0 10px 10px 0;padding:5px 11px 6px;border-radius:3px;background:var(--white);color:var(--black);font:700 14px/1.1 var(--display);text-transform:uppercase;letter-spacing:.14em;text-decoration:none;box-shadow:var(--lift)}
 footer[data-of] p{margin:12px 0 0;color:var(--on-board);font:15px/1.6 var(--body)}
+/* The owner's other sites, first in the footer: each name a small tape, its
+   line in plain text beside it, wrapping on a phone. */
+footer[data-of] .family{margin:0 0 22px}
+footer[data-of] .family h2{margin:0 0 12px;color:var(--on-board);font:700 15px/1.2 var(--display);text-transform:uppercase;letter-spacing:.14em}
+footer[data-of] .family ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 20px}
+footer[data-of] .family li{margin:0;color:var(--on-board);font:15px/1.5 var(--body)}
+footer[data-of] .family a{margin:0 8px 0 0;padding:3px 9px 4px;font-size:13px}
 @media (max-width:640px){header[data-of] nav{gap:10px;padding-top:16px}header[data-of] .brand{font-size:22px}}
 /* The hand-built pages: the home page, the legal pages and the 404 page, in
    label tape on a pegboard. A page may use these classes and nothing else;
